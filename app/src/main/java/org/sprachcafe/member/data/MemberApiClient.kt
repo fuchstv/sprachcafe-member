@@ -9,7 +9,7 @@ import java.net.URLEncoder
 
 object MemberApiClient {
 
-    private const val BASE_URL = "https://team.xn--sprachcaf-j4a.org/api"
+    private const val BASE_URL = "https://team.sprachcafe-polnisch.org/api"
     private const val TIMEOUT_MS = 6000
 
     suspend fun fetchMemberByToken(token: String): Result<MemberProfile> = withContext(Dispatchers.IO) {

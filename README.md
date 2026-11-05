@@ -29,7 +29,7 @@ Moderne Android-App für Vereinsmitglieder des **SprachCafé Polnisch e.V.** (Be
 * **QR-Code:** ZXing Core (100% on-device)
 * **Build System:** Gradle Kotlin DSL (AGP 8.5.2)
 * **CI/CD:** GitHub Actions Headless Cloud Build (`.aab` & `.apk`)
-* **Backend API:** Express REST API auf `https://team.xn--sprachcaf-j4a.org/api`
+* **Backend API:** Express REST API auf `https://team.sprachcafe-polnisch.org/api`
 
 ## 🚀 Google Play Release (Headless)
 

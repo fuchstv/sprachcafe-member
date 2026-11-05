@@ -298,7 +298,7 @@ fun MemberCardScreen(
             // 3. Google Wallet Button
             Button(
                 onClick = {
-                    val walletUrl = "https://team.xn--sprachcaf-j4a.org/member/activate?token=${prefs.savedToken ?: profile.memberNumber}"
+                    val walletUrl = "https://team.sprachcafe-polnisch.org/member/activate?token=${prefs.savedToken ?: profile.memberNumber}"
                     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(walletUrl))
                     context.startActivity(intent)
                 },

@@ -23,8 +23,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Deep link for Magic Link activation -->
+            <!-- Deep link for Magic Link activation (Verified App Link) -->
             <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="team.sprachcafe-polnisch.org"
+                    android:pathPrefix="/member/activate" />
+            </intent-filter>
+
+            <!-- Fallback Deep link for alternative web host -->
+            <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
@@ -34,6 +45,7 @@
                     android:pathPrefix="/member/activate" />
             </intent-filter>
 
+            <!-- Custom URI Scheme Deep link -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
