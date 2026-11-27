@@ -36,3 +36,8 @@ Moderne Android-App für Vereinsmitglieder des **SprachCafé Polnisch e.V.** (Be
 Die App wird vollautomatisch bei jedem Push auf den `main`-Branch über GitHub Actions signiert und als Release bereitgestellt:
 * **`app-release.aab`:** Android App Bundle für die Google Play Console (Closed Testing Track).
 * **`app-release.apk`:** Direkte APK-Datei für manuelles Testen.
+
+## 📊 Absturz- & Stabilitäts-Monitoring (Sentry EU)
+
+* **Projekt (`de.sentry.io`, Org `sprachcafe-polnisch-ev`):** `sprachcafe-member` (`io.sentry.android.gradle` & `sentry-android`, `sendDefaultPii = false`).
+* **ProGuard/R8 & Source Context:** Automatischer Mapping- und Source-Context-Upload in `.github/workflows/member-build.yml` über GitHub Actions Secrets (`SENTRY_DSN`, `SENTRY_AUTH_TOKEN`); lokal über gitignorierte `local.properties` / `sentry.properties` (`chmod 600`).

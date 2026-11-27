@@ -1,7 +1,41 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.sentry.android.gradle)
+}
+
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+    }
+}
+val sentryDsn = (project.findProperty("SENTRY_DSN") as? String)
+    ?: localProperties.getProperty("SENTRY_DSN")
+    ?: (System.getenv("SENTRY_DSN") ?: "")
+
+val sentryPropertiesFile = rootProject.file("sentry.properties")
+val sentryProperties = Properties().apply {
+    if (sentryPropertiesFile.exists()) {
+        sentryPropertiesFile.inputStream().use { load(it) }
+    }
+}
+val sentryAuthToken = System.getenv("SENTRY_AUTH_TOKEN")
+    ?: sentryProperties.getProperty("auth.token")
+
+sentry {
+    org.set("sprachcafe-polnisch-ev")
+    projectName.set("sprachcafe-member")
+    authToken.set(sentryAuthToken)
+    includeProguardMapping.set(true)
+    autoUploadProguardMapping.set(!sentryAuthToken.isNullOrBlank())
+    includeSourceContext.set(!sentryAuthToken.isNullOrBlank())
+    autoInstallation {
+        enabled.set(true)
+    }
 }
 
 android {
@@ -19,6 +53,7 @@ android {
         vectorDrawables {
             useSupportLibrary = true
         }
+        buildConfigField("String", "SENTRY_DSN", "\"$sentryDsn\"")
     }
 
     signingConfigs {
@@ -59,6 +94,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {
