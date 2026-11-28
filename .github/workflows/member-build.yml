@@ -50,11 +50,35 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
+      - name: Prepare Release Keystore (from GitHub Secrets)
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          missing=()
+          [ -z "${KEYSTORE_B64:-}" ] && missing+=("KEYSTORE")
+          [ -z "${KEYSTORE_PASSWORD:-}" ] && missing+=("KEYSTORE_PASSWORD")
+          [ -z "${KEY_PASSWORD:-}" ] && missing+=("KEY_PASSWORD")
+
+          if [ ${#missing[@]} -eq 0 ]; then
+            mkdir -p keystore
+            printf '%s' "$KEYSTORE_B64" | tr -d '\r\n ' | base64 --decode > keystore/release.keystore
+            chmod 600 keystore/release.keystore
+            keytool -list -keystore keystore/release.keystore -storepass:env KEYSTORE_PASSWORD -alias sprachcafe-key >/dev/null
+            echo "RELEASE_SIGNING_ACTIVE=true" >> "$GITHUB_ENV"
+            echo "Release keystore decoded and verified for alias sprachcafe-key."
+          else
+            echo "RELEASE_SIGNING_ACTIVE=false" >> "$GITHUB_ENV"
+            echo "::error::Missing required signing secrets: ${missing[*]}"
+            exit 1
+          fi
+
       - name: Build Release APK & App Bundle (AAB)
         env:
           BUILD_NUMBER: ${{ github.run_number }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || 'REDACTED_KEYSTORE_PASSWORD' }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'REDACTED_KEYSTORE_PASSWORD' }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           SENTRY_URL: https://de.sentry.io/
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
@@ -62,6 +86,18 @@ jobs:
           ./gradlew assembleRelease bundleRelease --no-daemon
           -Dorg.gradle.jvmargs="-Xmx3072m -XX:+UseG1GC -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8"
           -Dkotlin.daemon.jvmargs="-Xmx2048m -XX:+UseG1GC -XX:MaxMetaspaceSize=512m"
+
+      - name: Verify Release APK Certificate
+        if: env.RELEASE_SIGNING_ACTIVE == 'true'
+        run: |
+          APKSIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1)"
+          APK_FILE="$(ls app/build/outputs/apk/release/*.apk | head -n 1)"
+          CERT_INFO="$("$APKSIGNER" verify --print-certs "$APK_FILE")"
+          echo "$CERT_INFO"
+          if echo "$CERT_INFO" | grep -q "CN=Android Debug"; then
+            echo "::error::Expected release-signed APK, but got Android Debug certificate!"
+            exit 1
+          fi
 
       - name: Upload Build Artifacts (APK, AAB & Symbols)
         uses: actions/upload-artifact@v4
@@ -105,7 +141,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Deploy to Google Play Console
-        if: ${{ env.HAVE_PLAY_KEY == 'true' }}
+        if: ${{ env.HAVE_PLAY_KEY == 'true' && env.RELEASE_SIGNING_ACTIVE == 'true' }}
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_KEY }}
