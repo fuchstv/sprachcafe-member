@@ -17,11 +17,11 @@ val sentryDsn = (project.findProperty("SENTRY_DSN") as? String)
     ?: localProperties.getProperty("SENTRY_DSN")
     ?: (System.getenv("SENTRY_DSN") ?: "")
 
-val keystorePassword = (project.findProperty("KEYSTORE_PASSWORD") as? String)
+val releaseStorePassword = (project.findProperty("KEYSTORE_PASSWORD") as? String)
     ?: localProperties.getProperty("KEYSTORE_PASSWORD")
     ?: System.getenv("KEYSTORE_PASSWORD")
 
-val keyPassword = (project.findProperty("KEY_PASSWORD") as? String)
+val releaseKeyPassword = (project.findProperty("KEY_PASSWORD") as? String)
     ?: localProperties.getProperty("KEY_PASSWORD")
     ?: System.getenv("KEY_PASSWORD")
 
@@ -68,9 +68,9 @@ android {
     signingConfigs {
         create("release") {
             storeFile = file("../keystore/release.keystore")
-            storePassword = keystorePassword
+            storePassword = releaseStorePassword
             keyAlias = "sprachcafe-key"
-            this.keyPassword = keyPassword
+            keyPassword = releaseKeyPassword
         }
     }
 
@@ -83,7 +83,7 @@ android {
                 "proguard-rules.pro"
             )
             val releaseKeystoreExists = file("../keystore/release.keystore").exists()
-            val hasKeystorePasswords = !keystorePassword.isNullOrBlank() && !keyPassword.isNullOrBlank()
+            val hasKeystorePasswords = !releaseStorePassword.isNullOrBlank() && !releaseKeyPassword.isNullOrBlank()
             signingConfig = if (releaseKeystoreExists && hasKeystorePasswords) {
                 signingConfigs.getByName("release")
             } else {
