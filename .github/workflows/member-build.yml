@@ -55,6 +55,7 @@ jobs:
           BUILD_NUMBER: ${{ github.run_number }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || 'REDACTED_KEYSTORE_PASSWORD' }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'REDACTED_KEYSTORE_PASSWORD' }}
+          SENTRY_URL: https://de.sentry.io/
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         run: ./gradlew assembleRelease bundleRelease --no-daemon

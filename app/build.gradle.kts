@@ -27,6 +27,7 @@ val sentryAuthToken = System.getenv("SENTRY_AUTH_TOKEN")
     ?: sentryProperties.getProperty("auth.token")
 
 sentry {
+    url.set("https://de.sentry.io/")
     org.set("sprachcafe-polnisch-ev")
     projectName.set("sprachcafe-member")
     authToken.set(sentryAuthToken)
