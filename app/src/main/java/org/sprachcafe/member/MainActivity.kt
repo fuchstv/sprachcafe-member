@@ -1,12 +1,16 @@
 package org.sprachcafe.member
 
 import android.content.Intent
+import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.*
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory
 import com.google.android.play.core.install.model.AppUpdateType
 import com.google.android.play.core.install.model.UpdateAvailability
@@ -19,30 +23,47 @@ import org.sprachcafe.member.ui.theme.SprachCafeMemberTheme
 class MainActivity : ComponentActivity() {
 
     private lateinit var prefs: MemberPreferences
+    private var currentProfile by mutableStateOf<MemberProfile?>(null)
+    private var deepLinkToken by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(
+                scrim = AndroidColor.TRANSPARENT,
+                darkScrim = AndroidColor.TRANSPARENT
+            ),
+            navigationBarStyle = SystemBarStyle.light(
+                scrim = AndroidColor.TRANSPARENT,
+                darkScrim = AndroidColor.TRANSPARENT
+            )
+        )
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+
         prefs = MemberPreferences.getInstance(this)
+        currentProfile = prefs.getProfile()
+        deepLinkToken = extractTokenFromIntent(intent)
 
         checkForUpdates()
 
-        val deepLinkToken = extractTokenFromIntent(intent)
-
         setContent {
             SprachCafeMemberTheme {
-                var currentProfile by remember { mutableStateOf(prefs.getProfile()) }
-
-                if (currentProfile != null) {
+                val activeProfile = currentProfile
+                if (activeProfile != null) {
                     MemberCardScreen(
-                        profile = currentProfile!!,
+                        profile = activeProfile,
                         onProfileUpdated = { currentProfile = it },
-                        onLogout = { currentProfile = null }
+                        onLogout = {
+                            deepLinkToken = null
+                            currentProfile = null
+                        }
                     )
                 } else {
                     LoginScreen(
                         initialToken = deepLinkToken,
-                        onLoginSuccess = { currentProfile = it }
+                        onLoginSuccess = {
+                            deepLinkToken = null
+                            currentProfile = it
+                        }
                     )
                 }
             }
@@ -52,17 +73,10 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        val deepLinkToken = extractTokenFromIntent(intent)
-        if (!deepLinkToken.isNullOrBlank()) {
-            setContent {
-                SprachCafeMemberTheme {
-                    var currentProfile by remember { mutableStateOf<MemberProfile?>(null) }
-                    LoginScreen(
-                        initialToken = deepLinkToken,
-                        onLoginSuccess = { currentProfile = it }
-                    )
-                }
-            }
+        val token = extractTokenFromIntent(intent)
+        if (!token.isNullOrBlank()) {
+            deepLinkToken = token
+            currentProfile = null
         }
     }
 

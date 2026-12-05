@@ -2,10 +2,15 @@ package org.sprachcafe.member.ui
 
 import org.sprachcafe.member.R
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
+import android.view.WindowManager
 import android.widget.Toast
-import androidx.compose.animation.AnimatedVisibility
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,12 +31,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 import org.sprachcafe.member.data.MemberApiClient
 import org.sprachcafe.member.data.MemberPreferences
@@ -92,46 +96,71 @@ fun MemberCardScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text("☕", fontSize = 20.sp)
-                        Text(
-                            text = "SprachCafé Polnisch e.V.",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp,
-                            color = SprachCafeRed
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { doRefresh() }, enabled = !isRefreshing) {
-                        if (isRefreshing) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = SprachCafeRed)
-                        } else {
-                            Icon(Icons.Default.Refresh, contentDescription = "Aktualisieren", tint = Color.Gray)
+    val layoutDirection = LocalLayoutDirection.current
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text("☕", fontSize = 20.sp)
+                            Text(
+                                text = "SprachCafé Polnisch e.V.",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 17.sp,
+                                color = SprachCafeRed
+                            )
                         }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = SprachCafeCream)
-            )
-        },
-        containerColor = SprachCafeCream
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+                    },
+                    actions = {
+                        IconButton(onClick = { doRefresh() }, enabled = !isRefreshing) {
+                            if (isRefreshing) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = SprachCafeRed)
+                            } else {
+                                Icon(Icons.Default.Refresh, contentDescription = "Aktualisieren", tint = Color.Gray)
+                            }
+                        }
+                    },
+                    windowInsets = TopAppBarDefaults.windowInsets.union(
+                        WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
+                    ),
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = SprachCafeCream,
+                        scrolledContainerColor = SprachCafeCream
+                    )
+                )
+            },
+            containerColor = SprachCafeCream,
+            contentWindowInsets = WindowInsets.safeDrawing
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(
+                        top = padding.calculateTopPadding(),
+                        start = padding.calculateStartPadding(layoutDirection),
+                        end = padding.calculateEndPadding(layoutDirection)
+                    )
+                    .verticalScroll(rememberScrollState())
+                    .padding(
+                        start = 20.dp,
+                        end = 20.dp,
+                        top = 10.dp,
+                        bottom = 16.dp + padding.calculateBottomPadding()
+                    ),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 560.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
 
             // 1. Digital Member Card (Plastic Card Visual)
             Surface(
@@ -389,23 +418,99 @@ fun MemberCardScreen(
                     fontWeight = FontWeight.Medium
                 )
             }
+                }
+            }
+        }
+
+        // Edge-to-edge in-activity full-screen QR overlay for counter & library scanning
+        if (isFullScreenQr && qrBitmap != null) {
+            FullScreenQrOverlay(
+                profile = profile,
+                qrBitmap = qrBitmap,
+                onDismiss = { isFullScreenQr = false }
+            )
+        }
+    }
+}
+
+@Composable
+private fun FullScreenQrOverlay(
+    profile: MemberProfile,
+    qrBitmap: Bitmap,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+
+    BackHandler(onBack = onDismiss)
+
+    DisposableEffect(context) {
+        val window = context.findActivity()?.window
+        val previousBrightness = window?.attributes?.screenBrightness
+        if (window != null) {
+            val attrs = window.attributes
+            attrs.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL
+            window.attributes = attrs
+        }
+        onDispose {
+            if (window != null && previousBrightness != null) {
+                val attrs = window.attributes
+                attrs.screenBrightness = previousBrightness
+                window.attributes = attrs
+            }
         }
     }
 
-    // Full-screen QR Dialog for Counter Scanning
-    if (isFullScreenQr && qrBitmap != null) {
-        Dialog(
-            onDismissRequest = { isFullScreenQr = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.White)
+            .clickable(onClick = onDismiss)
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding()
+                .padding(24.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.White)
-                    .clickable { isFullScreenQr = false }
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center
-            ) {
+            val isLandscape = maxWidth > maxHeight
+            if (isLandscape) {
+                val qrSize = minOf(maxHeight * 0.85f, maxWidth * 0.45f)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(32.dp)
+                ) {
+                    Image(
+                        bitmap = qrBitmap.asImageBitmap(),
+                        contentDescription = "Großer QR-Code",
+                        modifier = Modifier.size(qrSize)
+                    )
+                    Column(
+                        horizontalAlignment = Alignment.Start,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = profile.fullName,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 22.sp,
+                            color = Color.Black
+                        )
+                        Text(
+                            text = "${profile.memberNumber} • ${profile.tier}",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 14.sp,
+                            color = Color.DarkGray
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Tippe irgendwo zum Schließen",
+                            fontSize = 12.sp,
+                            color = Color.Gray
+                        )
+                    }
+                }
+            } else {
+                val qrSize = minOf(maxWidth * 0.85f, maxHeight * 0.55f)
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -426,9 +531,7 @@ fun MemberCardScreen(
                     Image(
                         bitmap = qrBitmap.asImageBitmap(),
                         contentDescription = "Großer QR-Code",
-                        modifier = Modifier
-                            .fillMaxWidth(0.85f)
-                            .aspectRatio(1f)
+                        modifier = Modifier.size(qrSize)
                     )
 
                     Text(
@@ -440,6 +543,12 @@ fun MemberCardScreen(
             }
         }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 @Composable
